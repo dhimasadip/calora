@@ -155,8 +155,12 @@ export const aiRoutes: FastifyPluginAsync = async (fastify) => {
       let responseText = ''
       let lastUsage: unknown = null
       for await (const chunk of stream) {
-        const delta = chunk.choices[0]?.delta?.content
-        if (delta) { responseText += delta; reply.raw.write(`event: delta\ndata: ${JSON.stringify({ text: delta })}\n\n`) }
+        const delta = chunk.choices[0]?.delta
+        const text = delta?.content || delta?.refusal
+        if (text) {
+          responseText += text
+          reply.raw.write(`event: delta\ndata: ${JSON.stringify({ text })}\n\n`)
+        }
         if (chunk.usage) lastUsage = chunk.usage
       }
       await recordAiUsage(request.userId, 'coach', openAiEnv.openaiModel, lastUsage)

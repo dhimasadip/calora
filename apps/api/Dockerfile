@@ -39,7 +39,7 @@ RUN apk add --no-cache wget tini && \
     adduser -S -u 1001 -G nodejs nodejs
 
 ENV NODE_ENV=production \
-    API_PORT=3010
+    API_PORT=3001
 
 COPY --from=prod-deps --chown=nodejs:nodejs /app/node_modules ./node_modules
 COPY --from=prod-deps --chown=nodejs:nodejs /app/apps/api/node_modules ./apps/api/node_modules
@@ -51,7 +51,7 @@ COPY --chown=nodejs:nodejs ./apps/api/drizzle.config.ts ./apps/api/drizzle.confi
 
 USER nodejs
 
-EXPOSE 3010
+EXPOSE 3001
 ENTRYPOINT ["/sbin/tini", "--"]
 CMD ["node", "apps/api/dist/index.js"]
 
@@ -61,4 +61,6 @@ WORKDIR /app
 RUN apk add --no-cache tini
 ENV NODE_ENV=production
 ENTRYPOINT ["/sbin/tini", "--"]
-CMD ["pnpm", "--filter", "api", "db:push"]
+# Drizzle Kit 0.21 can exit successfully after an error or an unanswered prompt.
+# Require its success message before allowing a deployment to continue.
+CMD ["sh", "-c", "output=$(pnpm --filter api db:push </dev/null 2>&1); status=$?; if [ \"$status\" -eq 0 ] && printf '%s\\n' \"$output\" | grep -Eq 'Changes applied|No changes detected'; then echo 'Database schema is up to date.'; else echo 'Database schema update failed or requires interactive confirmation.' >&2; exit 1; fi"]
