@@ -74,7 +74,7 @@ const start = async () => {
   // Health check
   fastify.get('/health', async () => ({ ok: true, uptime: process.uptime() }))
 
-  await fastify.listen({ port: env.port, host: '0.0.0.0' })
+  await fastify.listen({ port: env.port, host: process.env.API_BIND_HOST || '0.0.0.0' })
 }
 
 const shutdown = async (signal: string) => {
