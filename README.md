@@ -61,7 +61,7 @@ calora.example.com {
 
 Pull requests targeting `main` run type checking and linting when opened, updated, or reopened. Merging a pull request runs those checks on the exact commit written to `main` and deploys that commit after the checks pass. This merge event is the only deployment trigger.
 
-Configure the repository secrets `VPS_HOST`, `VPS_PORT`, `VPS_USER`, and `VPS_SSH_KEY`. If the SSH key is encrypted, also set `VPS_SSH_PASSPHRASE` to its passphrase. The SSH user needs Docker access and a Calora checkout at `opt/apps/calora` relative to its home directory, with the production `.env` already configured.
+Configure the repository secrets `VPS_HOST`, `VPS_PORT`, `VPS_USER`, and `VPS_SSH_KEY`. If the SSH key is encrypted, also set `VPS_SSH_PASSPHRASE` to its passphrase. The SSH user needs Docker access and the Calora repository cloned at `~/calora`, with the production `.env` already configured.
 
 Each deployment builds the images, runs `drizzle-kit push` against the configured database, then starts the API and web and waits for their health checks. The deployment stops if the schema update cannot confirm success. Calora currently has no checked-in SQL migration history, so the deployment applies the Drizzle schema directly to preserve compatibility with existing databases. Deployments run serially, and an older queued revision is skipped if a newer revision is already checked out.
 
