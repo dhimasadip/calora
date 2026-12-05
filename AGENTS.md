@@ -2,6 +2,30 @@
 
 This file provides guidance to Codex (Codex.ai/code) when working with code in this repository.
 
+## Codex Model Delegation
+
+The primary agent owns requirements, architecture, implementation strategy, task ordering, complex debugging, and final verification. The project defaults and named roles live in `.codex/config.toml` and `.codex/agents/`.
+
+Use the named roles for creative design and for nontrivial development tasks.
+
+| Role | Model | Reasoning | Responsibility |
+|---|---|---|---|
+| Primary | `gpt-6.2-sol` | High | Plan, coordinate, resolve design decisions, and verify the integrated result |
+| `explorer` | `gpt-6-luna` | High | Trace affected code paths, dependencies, and existing conventions |
+| `designer` | `gpt-6.2-astra` | High | Design visual concepts, layouts, user flows, and interactions |
+| `worker` | `gpt-6.2-sol` | Medium | Implement scoped changes in the web, API, shared, or database code |
+| `tester` | `gpt-6.1-terra` | Medium | Verify acceptance criteria and run relevant regression checks |
+| `reviewer` | `gpt-6.2-sol` | High | Independently review the diff for correctness, security, performance, and maintainability |
+
+1. Use `explorer` when discovery is needed. Resolve architecture and requirements before handing implementation to `worker`.
+2. Delegate creative UI and UX work, including design-only requests, to `designer`. When the task includes implementation, give `worker` the agreed design handoff. UI fixes that follow established patterns can go directly to `worker`.
+3. Give each agent the relevant context, acceptance criteria, and file ownership. Run independent tasks in parallel within the four-subagent limit. Sequence changes that touch the same files and preserve existing work.
+4. Once the implementation is ready, delegate testing to `tester` and independent review to `reviewer`. Have `worker` address confirmed issues, then rerun the affected checks.
+5. Check the model and reasoning effort reported for each delegated run when available. Report any unavailable model, model substitution, or setting that could not be verified.
+6. Inspect the final diff and verification results against the acceptance criteria. Resolve critical findings and report any checks that failed or could not run.
+
+Handle trivial tasks directly and reuse prior findings. Subagents carry out their assigned scope and return results or blockers to the primary agent.
+
 ## Project Overview
 
 **Calora** is a self-hosted, AI-powered calorie and nutrition tracking web app. Users log food and workouts via a conversational AI agent (left panel); a visualization dashboard (right panel) updates in real-time. Calorie targets are personalized using Mifflin-St Jeor / TDEE formulas collected during a mandatory onboarding questionnaire.
@@ -67,7 +91,7 @@ docker compose down
 | Charts | Recharts | Composable React chart components |
 | ORM | Drizzle ORM | Schema-as-code in `apps/api/src/db/schema.ts`; migrations in `apps/api/src/db/migrations/` |
 | Auth | `@fastify/jwt` + `@fastify/cookie` | JWT access token (15 min) + refresh token (30 days) in HttpOnly, SameSite=Strict cookies |
-| AI | OpenAI SDK (`openai`) → DeepSeek v4 pro | Official `openai` SDK pointed at DeepSeek's OpenAI-compatible endpoint via `baseURL`; streamed responses via SSE; agent has access to user profile + today's logs |
+| AI | OpenAI SDK (`openai`) → GPT-6 Luna | OpenAI API with SSE streaming and access to the user profile and today's logs |
 
 ## Architecture Patterns
 
@@ -115,14 +139,14 @@ MET-based: `Calories = MET × weight_kg × duration_hours`. MET values live in `
 DATABASE_URL          # PostgreSQL connection string
 JWT_SECRET            # access token secret
 JWT_REFRESH_SECRET    # refresh token secret
-OPENAI_API_KEY        # DeepSeek API key (platform.deepseek.com); never sent to browsers
-OPENAI_BASE_URL       # optional; defaults to https://api.deepseek.com (OpenAI-compatible)
-OPENAI_MODEL          # optional; defaults to deepseek-v4-pro
+OPENAI_API_KEY        # OpenAI API key (platform.openai.com), server-side only
+OPENAI_BASE_URL       # optional; defaults to https://api.openai.com/v1
+OPENAI_MODEL          # optional; defaults to gpt-6-luna
 AI_DAILY_LIMIT        # optional; daily AI invocations per user
 AI_CACHE_TTL_HOURS    # optional; estimate cache TTL
-AI_PRICE_INPUT_PER_M  # optional; USD per 1M input tokens (default 0.27)
-AI_PRICE_INPUT_CACHE_HIT_PER_M  # optional; USD per 1M cache-hit input tokens (default 0.07)
-AI_PRICE_OUTPUT_PER_M # optional; USD per 1M output tokens (default 1.10)
+AI_PRICE_INPUT_PER_M  # optional; USD per 1M input tokens (default 0.10)
+AI_PRICE_INPUT_CACHE_HIT_PER_M  # optional; USD per 1M cache-hit input tokens (default 0.01)
+AI_PRICE_OUTPUT_PER_M # optional; USD per 1M output tokens (default 0.50)
 ADMIN_EMAIL           # optional; admin console login (AI cost dashboard at /admin)
 ADMIN_PASSWORD        # optional; admin console password (plaintext, timing-safe compare)
 SMTP_HOST             # optional SMTP relay host (defaults to Gmail smtp.gmail.com:587)
