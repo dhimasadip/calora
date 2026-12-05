@@ -4,11 +4,7 @@ on:
   pull_request:
     branches:
       - main
-    types: [opened, synchronize, reopened]
-  pull_request_target:
-    branches:
-      - main
-    types: [closed]
+    types: [opened, synchronize, reopened, closed]
 
 permissions:
   contents: read
@@ -16,13 +12,11 @@ permissions:
 jobs:
   ci:
     name: Typecheck & Lint
-    if: github.event_name == 'pull_request' || (github.event.pull_request.merged == true && github.event.pull_request.merge_commit_sha != '')
+    if: github.event.action != 'closed' || github.event.pull_request.merged == true
     runs-on: ubuntu-latest
 
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.merge_commit_sha || github.sha }}
 
       - uses: pnpm/action-setup@v4
 
@@ -43,7 +37,7 @@ jobs:
   deploy:
     name: Deploy
     needs: ci
-    if: github.event_name == 'pull_request_target' && github.event.action == 'closed' && github.event.pull_request.merged == true
+    if: github.event.action == 'closed' && github.event.pull_request.merged == true
     concurrency:
       group: calora-vps
       queue: max
@@ -52,7 +46,7 @@ jobs:
       - name: Deploy over SSH
         uses: appleboy/ssh-action@v1.0.3
         env:
-          DEPLOY_SHA: ${{ github.event.pull_request.merge_commit_sha }}
+          DEPLOY_SHA: ${{ github.sha }}
         with:
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USER }}
@@ -62,7 +56,7 @@ jobs:
           envs: DEPLOY_SHA
           script: |
             set -eu
-            cd opt/apps/calora
+            cd ~/calora
 
             echo "Checking out the revision verified by CI..."
             if ! git diff --quiet HEAD --; then
